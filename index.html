@@ -601,8 +601,9 @@
         // Optional per item:
         //   sizes: false                -> no size choice
         //   sizePrices: { S, M, L }     -> exact prices instead of using the deltas
+        // 전체 is built from every category below, so each item is listed only once.
         const menuData = {
-            drinks: [
+            food: [
                 { id: 'item01', name: '타이레몬치킨&갈릭라이스', price: 9000 },
                 { id: 'item02', name: '더블치즈버거', price: 9000 },
                 { id: 'item03', name: '더블치즈버거', price: 9000 },
@@ -615,12 +616,6 @@
                 { id: 'item10', name: '타이 비프 샐러드', price: 10000 },
                 { id: 'item11', name: '시저샐러드', price: 8500 },
                 { id: 'item12', name: '식사', price: 20000 }
-            ],
-            food: [
-                { id: 'food01', name: 'Thai Lemon Chicken', price: 11000 },
-                { id: 'food02', name: 'Caesar Salad', price: 8500 },
-                { id: 'food03', name: 'French fries', price: 8500 },
-                { id: 'food04', name: 'French fries', price: 3000 }
             ],
             coffee: [
                 { id: 'cof01', name: '아메리카노', price: 4100, sizePrices: { S: 3600, M: 4100, L: 4600 } },
