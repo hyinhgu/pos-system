@@ -323,6 +323,8 @@
         .mode-hidden { display: none !important; }
 
         /* --- LEFTOVER (잔반계산) MODE LOOK --- */
+        /* No order list in this mode: the menu takes the full width */
+        #pos-container.leftover-mode #main { grid-template-columns: minmax(0, 1fr); }
         #pos-container.leftover-mode #header,
         #pos-container.leftover-mode #function-bar { background-color: var(--eco-header); }
         #pos-container.leftover-mode #title { color: var(--eco-green); }
@@ -494,6 +496,7 @@
             #order-controls { grid-template-columns: repeat(3, 1fr); }
             #pos-container { grid-template-rows: 56px minmax(0, 1fr) 110px; }
             #function-bar { grid-template-columns: 1.6fr; }
+            #pos-container.leftover-mode #main { grid-template-rows: minmax(0, 1fr); }
         }
     </style>
 </head>
@@ -646,11 +649,11 @@
                 ],
                 totalLabel: '반환 포인트', totalUnit: 'P',
                 leftoverBtnLabel: '음식계산',     // the same button takes you back
-                // The list is a log of points already returned, so the editing buttons are hidden
-                hidden: ['btn-pay', 'btn-price-change', 'btn-discount', 'btn-clear-all', 'order-controls']
+                // Returns are still logged in carts.leftover, but the list and total are not shown
+                hidden: ['btn-pay', 'btn-price-change', 'btn-discount', 'btn-clear-all', 'order-panel', 'grand-total']
             }
         };
-        const MODE_TOGGLED_IDS = ['btn-pay', 'btn-price-change', 'btn-discount', 'btn-clear-all', 'order-controls'];
+        const MODE_TOGGLED_IDS = ['btn-pay', 'btn-price-change', 'btn-discount', 'btn-clear-all', 'order-controls', 'order-panel', 'grand-total'];
 
         // --- State ---
         let mode = 'sale';
