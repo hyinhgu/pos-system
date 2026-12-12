@@ -531,7 +531,7 @@
 
             <div id="menu-panel">
                 <div id="category-tabs">
-                    <div class="category-tab active" data-category="drinks">음료 및 디저트</div>
+                    <div class="category-tab active" data-category="all">전체</div>
                     <div class="category-tab" data-category="food">음식</div>
                     <div class="category-tab" data-category="coffee">커피</div>
                     <div class="category-tab"></div>
@@ -659,7 +659,7 @@
         let mode = 'sale';
         const carts = { sale: [], leftover: [] };       // each mode keeps its own list
         const selectedKeys = { sale: null, leftover: null };
-        const activeCategory = { sale: 'drinks', leftover: 'food' };
+        const activeCategory = { sale: 'all', leftover: 'food' };
 
         // --- DOM ---
         const posContainer = document.getElementById('pos-container');
@@ -777,7 +777,8 @@
 
         function renderMenu(category) {
             menuGrid.innerHTML = '';
-            const items = menuData[category];
+            // 전체 shows every item from every category
+            const items = category === 'all' ? Object.values(menuData).flat() : menuData[category];
             if (!items) return;
 
             items.forEach(item => {
