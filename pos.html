@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- Run full-screen when added to the home screen on a tablet -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Smartro POS System</title>
+    <style>
+        :root {
+            --bg-color: #f0f0f0;
+            --main-text: #333;
+            --primary-blue: #4a90e2;
+            --light-blue: #e3f2fd;
+            --border-color: #ccc;
+            --highlight-yellow: #fff9c4;
+            --btn-green: #dcedc8;
+            --btn-grey: #e0e0e0;
+            --btn-active-blue: #bbdefb;
+            --text-dark-blue: #1565c0;
+
+            /* Size colours */
+            --size-s: #e8f5e9;
+            --size-s-border: #a5d6a7;
+            --size-m: #e3f2fd;
+            --size-m-border: #90caf9;
+            --size-l: #fff3e0;
+            --size-l-border: #ffcc80;
+
+            /* Leftover (잔반계산) mode colours */
+            --eco-green: #2e7d32;
+            --eco-light: #e8f5e9;
+            --eco-header: #c8e6c9;
+            --eco-border: #81c784;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+
+        html, body { height: 100%; }
+
+        body {
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+            margin: 0;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right)
+                     env(safe-area-inset-bottom) env(safe-area-inset-left);
+            background-color: var(--bg-color);
+            color: var(--main-text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            height: 100dvh;               /* tablet browsers: excludes the address bar */
+            overflow: hidden;
+            overscroll-behavior: none;    /* no pull-to-refresh / bounce */
+
+            /* Touch behaviour */
+            touch-action: manipulation;   /* no double-tap zoom delay */
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            user-select: none;            /* no accidental text selection on long press */
+            -webkit-touch-callout: none;
+        }
+
+        /* Fills the screen on tablets; on big monitors it stops at 1366×1024 and centres */
+        #pos-container {
+            width: 100%;
+            height: 100%;
+            max-width: 1366px;
+            max-height: 1024px;
+            background: #fff;
+            border: 1px solid #999;
+            box-shadow: 2px 2px 10px rgba(0,0,0,0.1);
+            display: grid;
+            grid-template-rows: 60px minmax(0, 1fr) 130px;
+            overflow: hidden;
+        }
+
+        /* --- HEADER --- */
+        #header {
+            background-color: #d1d9e6;
+            display: grid;
+            grid-template-columns: 80px 180px 1fr 180px 80px;
+            align-items: center;
+            border-bottom: 2px solid #b0bec5;
+            padding: 0 10px;
+        }
+
+        #logo { color: var(--text-dark-blue); font-weight: bold; font-size: 20px; }
+        #title { font-size: 24px; font-weight: bold; text-align: center; color: var(--text-dark-blue); }
+        #time { font-size: 18px; text-align: center; font-weight: bold; }
+        #counter-info { font-size: 14px; text-align: center; color: #555; }
+        #smartro-logo { color: var(--text-dark-blue); font-size: 20px; font-weight: bold; text-align: right; }
+
+        /* --- MAIN --- */
+        #main {
+            display: grid;
+            grid-template-columns: clamp(300px, 37%, 460px) minmax(0, 1fr);
+            border-bottom: 2px solid #b0bec5;
+            min-height: 0;
+        }
+
+        #order-panel {
+            background-color: #f5f5f5;
+            border-right: 2px solid #b0bec5;
+            display: flex;
+            flex-direction: column;
+            padding: 5px;
+            min-height: 0;
+        }
+
+        #order-table-container {
+            flex-grow: 1;
+            overflow-y: auto;
+            border: 1px solid #bbb;
+            background: #fff;
+        }
+
+        #order-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        #order-table th {
+            background-color: var(--primary-blue);
+            color: white;
+            padding: 8px 4px;
+            text-align: center;
+            border: 1px solid #aaa;
+            position: sticky;
+            top: 0;
+        }
+
+        #order-table td {
+            padding: 8px 4px;
+            border: 1px solid #ddd;
+            text-align: center;
+        }
+
+        #order-table tbody tr { cursor: pointer; }
+        #order-table tr.selected { background-color: var(--highlight-yellow); }
+
+        .item-name-cell { text-align: left !important; font-weight: bold; }
+
+        /* Size / result badge used in the order list */
+        .size-badge {
+            display: inline-block;
+            min-width: 18px;
+            padding: 1px 5px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: bold;
+            border: 1px solid;
+        }
+        .size-badge.S { background: var(--size-s); border-color: var(--size-s-border); color: #2e7d32; }
+        .size-badge.M { background: var(--size-m); border-color: var(--size-m-border); color: var(--text-dark-blue); }
+        .size-badge.L { background: var(--size-l); border-color: var(--size-l-border); color: #e65100; }
+        .size-badge.done { background: var(--eco-light); border-color: var(--eco-border); color: var(--eco-green); }
+
+        .points-cell { color: var(--eco-green); font-weight: bold; }
+
+        #order-controls {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        .control-btn {
+            background-color: var(--btn-green);
+            border: 1px solid #a5d6a7;
+            padding: 10px;
+            font-size: 14px;
+            font-weight: bold;
+            font-family: inherit;
+            text-align: center;
+            cursor: pointer;
+            border-radius: 3px;
+        }
+
+        .control-btn:active { background-color: #c5e1a5; }
+
+        /* --- RIGHT MENU --- */
+        #menu-panel {
+            display: grid;
+            grid-template-rows: 60px 1fr;
+            padding: 5px;
+            min-height: 0;
+        }
+
+        #category-tabs {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 3px;
+            margin-bottom: 5px;
+        }
+
+        .category-tab {
+            background-color: var(--btn-grey);
+            border: 1px solid #bbb;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            font-weight: bold;
+            font-size: 15px;
+            cursor: pointer;
+            border-radius: 3px;
+            transition: background 0.2s;
+        }
+
+        @media (hover: hover) {
+            .category-tab:hover { background-color: #d6d6d6; }
+        }
+        .category-tab.active {
+            background-color: var(--light-blue);
+            border-color: #90caf9;
+            color: var(--text-dark-blue);
+        }
+
+        #menu-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 3px;
+            min-height: 0;
+        }
+
+        .menu-item-btn {
+            background-color: white;
+            border: 1px solid #bbb;
+            border-radius: 3px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        /* Hover only on mouse devices, so tiles don't stay "stuck" highlighted after a tap */
+        @media (hover: hover) {
+            .menu-item-btn:hover { border-color: #999; box-shadow: 0 0 5px rgba(0,0,0,0.1); }
+        }
+        .menu-item-btn:active { background-color: var(--btn-active-blue); }
+
+        .item-name {
+            font-size: 14px;
+            font-weight: bold;
+            text-align: left;
+            line-height: 1.3;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .item-price {
+            font-size: 12px;
+            color: #555;
+            text-align: right;
+            font-weight: bold;
+        }
+
+        .item-price::after { content: ' 원'; }
+
+        /* --- FUNCTION BAR --- */
+        #function-bar {
+            background-color: #d1d9e6;
+            display: grid;
+            grid-template-columns: 2fr;   /* total display */
+            grid-auto-flow: column;
+            grid-auto-columns: 1fr;       /* every visible button gets an equal share */
+            gap: 5px;
+            padding: 10px;
+            align-items: center;
+        }
+
+        .total-display {
+            font-size: clamp(24px, 3vw, 34px);
+            white-space: nowrap;
+            overflow: hidden;
+            font-weight: bold;
+            color: #d32f2f;
+            text-align: center;
+            background: white;
+            border: 2px solid #bbb;
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        .total-display::before { content: attr(data-label) ' '; font-size: 16px; color: #777; vertical-align: middle; }
+        .total-display::after { content: ' ' attr(data-unit); font-size: 16px; color: #777; vertical-align: middle; }
+
+        .func-btn {
+            background-color: var(--light-blue);
+            color: var(--text-dark-blue);
+            border: 1px solid #90caf9;
+            padding: 15px 5px;
+            font-size: 16px;
+            font-weight: bold;
+            font-family: inherit;
+            text-align: center;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+        .func-btn:active { background-color: #bbdefb; }
+
+        .search-btn {
+            background-color: var(--btn-green);
+            color: #33691e;
+            border-color: #a5d6a7;
+        }
+
+        .search-btn:active { background-color: #c5e1a5; }
+
+        /* Hidden in the current mode */
+        .mode-hidden { display: none !important; }
+
+        /* --- LEFTOVER (잔반계산) MODE LOOK --- */
+        #pos-container.leftover-mode #header,
+        #pos-container.leftover-mode #function-bar { background-color: var(--eco-header); }
+        #pos-container.leftover-mode #title { color: var(--eco-green); }
+        #pos-container.leftover-mode #order-table th { background-color: #43a047; }
+        #pos-container.leftover-mode .category-tab.active {
+            background-color: var(--eco-light);
+            border-color: var(--eco-border);
+            color: var(--eco-green);
+        }
+        #pos-container.leftover-mode .total-display { color: var(--eco-green); }
+        #pos-container.leftover-mode #btn-leftover {
+            background-color: #fff;
+            color: var(--eco-green);
+            border-color: var(--eco-border);
+        }
+
+        /* --- POPUP (shared by size choice, 완식 check, confirmations) --- */
+        #dialog-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.35);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        #dialog-overlay.open { display: flex; }
+
+        #dialog {
+            width: min(380px, 90vw);
+            background: #fff;
+            border: 2px solid #90a4ae;
+            border-radius: 6px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+            overflow: hidden;
+        }
+
+        #dialog-header {
+            background: #d1d9e6;
+            color: var(--text-dark-blue);
+            font-weight: bold;
+            font-size: 15px;
+            padding: 10px 12px;
+            border-bottom: 1px solid #b0bec5;
+        }
+
+        #pos-container.leftover-mode ~ #dialog-overlay #dialog-header {
+            background: var(--eco-header);
+            color: var(--eco-green);
+        }
+
+        #dialog-body { padding: 14px 12px 10px; }
+
+        #dialog-message {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 12px;
+            text-align: center;
+            line-height: 1.5;
+            white-space: pre-line;
+        }
+
+        #dialog-options {
+            display: grid;
+            gap: 8px;
+        }
+
+        /* Notices without buttons (scale sequence) get a bit more room */
+        #dialog-body:has(#dialog-options[style*="display: none"]) { padding: 26px 12px 20px; }
+        #dialog-body:has(#dialog-options[style*="display: none"]) #dialog-message { margin-bottom: 0; }
+
+        #dialog-spinner {
+            width: 34px;
+            height: 34px;
+            margin: 0 auto 12px;
+            border: 4px solid var(--eco-light);
+            border-top-color: var(--eco-green);
+            border-radius: 50%;
+            animation: spin 0.9s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .dialog-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 12px 4px;
+            font-family: inherit;
+            font-size: 16px;
+            font-weight: bold;
+            border: 2px solid #90caf9;
+            background: var(--light-blue);
+            color: var(--text-dark-blue);
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        @media (hover: hover) {
+            .dialog-btn:hover { filter: brightness(0.95); }
+        }
+        .dialog-btn:active { filter: brightness(0.85); }
+
+        .dialog-btn .size-label { font-size: 22px; font-weight: bold; }
+        .dialog-btn .size-price { font-size: 12px; font-weight: bold; }
+        .dialog-btn .size-price::after { content: '원'; font-weight: normal; margin-left: 1px; }
+
+        .dialog-btn.S { background: var(--size-s); border-color: var(--size-s-border); color: #2e7d32; }
+        .dialog-btn.M { background: var(--size-m); border-color: var(--size-m-border); color: var(--text-dark-blue); }
+        .dialog-btn.L { background: var(--size-l); border-color: var(--size-l-border); color: #e65100; }
+        .dialog-btn.eco { background: var(--eco-light); border-color: var(--eco-border); color: var(--eco-green); }
+        .dialog-btn.warn { background: #fff3e0; border-color: #ffcc80; color: #e65100; }
+        .dialog-btn.plain { background: var(--btn-grey); border-color: #bbb; color: #333; }
+
+        #dialog-footer { padding: 0 12px 12px; }
+
+        #dialog-cancel {
+            width: 100%;
+            padding: 9px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: bold;
+            background: var(--btn-grey);
+            border: 1px solid #bbb;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        /* ===================== TABLET / TOUCH ===================== */
+
+        /* Bigger tap targets on touch screens */
+        @media (pointer: coarse) {
+            #order-table td { padding: 12px 4px; font-size: 14px; }
+            .control-btn { padding: 14px 8px; font-size: 15px; }
+            .dialog-btn { padding: 16px 4px; font-size: 18px; }
+            #dialog-cancel { padding: 13px; font-size: 16px; }
+        }
+
+        /* Shorter screens (e.g. landscape tablets around 768–800px tall) */
+        @media (max-height: 820px) {
+            #pos-container { grid-template-rows: 54px minmax(0, 1fr) 110px; }
+            #title { font-size: 22px; }
+            #menu-panel { grid-template-rows: 52px 1fr; }
+            .func-btn { padding: 12px 4px; }
+        }
+
+        /* Narrower screens: tighter header and bottom bar */
+        @media (max-width: 900px) {
+            #header { grid-template-columns: 60px 150px 1fr 120px 80px; }
+            #title { font-size: 21px; }
+            .func-btn { font-size: 15px; }
+            .category-tab { font-size: 14px; }
+            .item-name { font-size: 13px; }
+        }
+
+        /* Portrait tablets: order list on top, menu underneath */
+        @media (orientation: portrait) and (max-width: 1100px) {
+            #main {
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+            }
+            #order-panel {
+                border-right: none;
+                border-bottom: 2px solid #b0bec5;
+            }
+            #order-controls { grid-template-columns: repeat(3, 1fr); }
+            #pos-container { grid-template-rows: 56px minmax(0, 1fr) 110px; }
+            #function-bar { grid-template-columns: 1.6fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="pos-container">
+
+        <div id="header">
+            <div id="logo">POS</div>
+            <div id="title">음식계산</div>
+            <div id="time">PM 01:18</div>
+            <div id="counter-info">1 0</div>
+            <div id="smartro-logo">Smartro</div>
+        </div>
+
+        <div id="main">
+
+            <div id="order-panel">
+                <div id="order-table-container">
+                    <table id="order-table">
+                        <thead id="order-thead"></thead>
+                        <tbody id="order-tbody"></tbody>
+                    </table>
+                </div>
+
+                <div id="order-controls">
+                    <button class="control-btn" id="btn-cancel-item">지정취소</button>
+                    <button class="control-btn" id="btn-qty-minus">수량 (-)</button>
+                    <button class="control-btn" id="btn-qty-plus">수량 (+)</button>
+                </div>
+            </div>
+
+            <div id="menu-panel">
+                <div id="category-tabs">
+                    <div class="category-tab active" data-category="drinks">음료 및 디저트</div>
+                    <div class="category-tab" data-category="food">음식</div>
+                    <div class="category-tab" data-category="coffee">커피</div>
+                    <div class="category-tab"></div>
+                    <div class="category-tab"></div>
+                    <div class="category-tab"></div>
+                </div>
+
+                <div id="menu-grid"></div>
+            </div>
+
+        </div>
+
+        <div id="function-bar">
+            <div id="grand-total" class="total-display" data-label="Total" data-unit="Won">0</div>
+            <button class="func-btn search-btn" id="btn-pay">결제</button>
+            <button class="func-btn" id="btn-price-change">단가변경</button>
+            <button class="func-btn" id="btn-discount">상품할인</button>
+            <button class="func-btn" id="btn-leftover">잔반계산</button>
+            <button class="func-btn" id="btn-clear-all">전체취소</button>
+        </div>
+
+    </div>
+
+    <!-- Shared popup window -->
+    <div id="dialog-overlay">
+        <div id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-header">
+            <div id="dialog-header"></div>
+            <div id="dialog-body">
+                <div id="dialog-spinner"></div>
+                <div id="dialog-message"></div>
+                <div id="dialog-options"></div>
+            </div>
+            <div id="dialog-footer">
+                <button id="dialog-cancel">취소</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Portion sizes ---
+        // `delta` is added to the item's base (medium) price.
+        const SIZES = {
+            S: { label: '소', name: 'Small',  delta: -1000 },
+            M: { label: '중', name: 'Medium', delta: 0 },
+            L: { label: '대', name: 'Large',  delta: 2000 }
+        };
+        const SIZE_ORDER = ['S', 'M', 'L'];
+
+        // --- 잔반계산 settings ---
+        const LEFTOVER_POINT_RATE = 0.2;           // 완식 points = 20% of the original price
+        const LEFTOVER_CATEGORIES = ['food'];      // only these tabs are shown in 잔반계산 mode
+        const LEFTOVER_LIMIT_G = 30;               // under this = 완식
+
+        // How long each scale notice stays on screen (milliseconds)
+        const STEP_PLACE_TRAY_MS = 5000;           // 저울에 트레이를 올려주세요.
+        const STEP_MEASURING_MS = 2500;            // 재는 중...
+        const STEP_SCAN_MS = 2500;                 // 확인되었습니다! 학생증/QR코드를 ...
+
+        // Stand-in for the real scale. Replace with the actual reading later.
+        // Returns the leftover weight in grams.
+        function readScaleGrams() {
+            return 0;   // always 완식 for now
+        }
+
+        // --- Menu data ---
+        // `price` is the Medium price.
+        // Optional per item:
+        //   sizes: false                -> no size choice
+        //   sizePrices: { S, M, L }     -> exact prices instead of using the deltas
+        const menuData = {
+            drinks: [
+                { id: 'item01', name: '타이레몬치킨&갈릭라이스', price: 9000 },
+                { id: 'item02', name: '더블치즈버거', price: 9000 },
+                { id: 'item03', name: '더블치즈버거', price: 9000 },
+                { id: 'item04', name: 'Thai Lemon Chicken', price: 9000 },
+                { id: 'item05', name: '감자튀김 추가', price: 3000, sizePrices: { S: 2500, M: 3000, L: 4000 } },
+                { id: 'item06', name: '비프커리', price: 9000 },
+                { id: 'item07', name: '꼬믹비빔밥', price: 8500 },
+                { id: 'item08', name: '공기밥 추가', price: 1000, sizes: false },
+                { id: 'item09', name: '퀘사디아', price: 8500 },
+                { id: 'item10', name: '타이 비프 샐러드', price: 10000 },
+                { id: 'item11', name: '시저샐러드', price: 8500 },
+                { id: 'item12', name: '식사', price: 20000 }
+            ],
+            food: [
+                { id: 'food01', name: 'Thai Lemon Chicken', price: 11000 },
+                { id: 'food02', name: 'Caesar Salad', price: 8500 },
+                { id: 'food03', name: 'French fries', price: 8500 },
+                { id: 'food04', name: 'French fries', price: 3000 }
+            ],
+            coffee: [
+                { id: 'cof01', name: '아메리카노', price: 4100, sizePrices: { S: 3600, M: 4100, L: 4600 } },
+                { id: 'cof02', name: '카페라떼', price: 4600, sizePrices: { S: 4100, M: 4600, L: 5100 } },
+                { id: 'cof03', name: '카푸치노', price: 4600, sizePrices: { S: 4100, M: 4600, L: 5100 } }
+            ]
+        };
+
+        // --- What each mode looks like ---
+        const MODES = {
+            sale: {
+                title: '음식계산',
+                columns: [
+                    ['No', '8%'], ['품명', '36%'], ['사이즈', '12%'],
+                    ['단가', '14%'], ['수량', '10%'], ['금액', '20%']
+                ],
+                totalLabel: 'Total', totalUnit: 'Won',
+                leftoverBtnLabel: '잔반계산',
+                hidden: []
+            },
+            leftover: {
+                title: '잔반계산',
+                columns: [
+                    ['No', '8%'], ['품명', '40%'], ['결과', '18%'],
+                    ['시간', '14%'], ['포인트', '20%']
+                ],
+                totalLabel: '반환 포인트', totalUnit: 'P',
+                leftoverBtnLabel: '음식계산',     // the same button takes you back
+                // The list is a log of points already returned, so the editing buttons are hidden
+                hidden: ['btn-pay', 'btn-price-change', 'btn-discount', 'btn-clear-all', 'order-controls']
+            }
+        };
+        const MODE_TOGGLED_IDS = ['btn-pay', 'btn-price-change', 'btn-discount', 'btn-clear-all', 'order-controls'];
+
+        // --- State ---
+        let mode = 'sale';
+        const carts = { sale: [], leftover: [] };       // each mode keeps its own list
+        const selectedKeys = { sale: null, leftover: null };
+        const activeCategory = { sale: 'drinks', leftover: 'food' };
+
+        // --- DOM ---
+        const posContainer = document.getElementById('pos-container');
+        const titleEl = document.getElementById('title');
+        const orderThead = document.getElementById('order-thead');
+        const orderTbody = document.getElementById('order-tbody');
+        const menuGrid = document.getElementById('menu-grid');
+        const grandTotalDisplay = document.getElementById('grand-total');
+        const categoryTabs = document.querySelectorAll('.category-tab');
+        const leftoverBtn = document.getElementById('btn-leftover');
+
+        function init() {
+            setupCategoryListeners();
+            setupControlButtons();
+            setupDialog();
+            applyMode();
+        }
+
+        // --- Modes ---
+
+        function setMode(newMode) {
+            mode = newMode;
+            closeDialog();
+            applyMode();
+        }
+
+        function applyMode() {
+            const cfg = MODES[mode];
+
+            posContainer.classList.toggle('leftover-mode', mode === 'leftover');
+            titleEl.textContent = cfg.title;
+            leftoverBtn.textContent = cfg.leftoverBtnLabel;
+            grandTotalDisplay.dataset.label = cfg.totalLabel;
+            grandTotalDisplay.dataset.unit = cfg.totalUnit;
+
+            MODE_TOGGLED_IDS.forEach(id => {
+                document.getElementById(id).classList.toggle('mode-hidden', cfg.hidden.includes(id));
+            });
+
+            // Category tabs: in 잔반계산 mode show only 음식 (plus empty placeholders)
+            categoryTabs.forEach(tab => {
+                const cat = tab.dataset.category;
+                const hide = mode === 'leftover' && cat && !LEFTOVER_CATEGORIES.includes(cat);
+                tab.classList.toggle('mode-hidden', hide);
+                tab.classList.toggle('active', cat === activeCategory[mode]);
+            });
+
+            orderThead.innerHTML = '<tr>' +
+                cfg.columns.map(([label, w]) => `<th width="${w}">${label}</th>`).join('') +
+                '</tr>';
+
+            renderMenu(activeCategory[mode]);
+            renderOrderList();
+        }
+
+        // --- Pricing ---
+
+        function getSizePrice(item, sizeKey) {
+            if (item.sizePrices && item.sizePrices[sizeKey] != null) {
+                return item.sizePrices[sizeKey];
+            }
+            return Math.max(0, item.price + SIZES[sizeKey].delta);
+        }
+
+        function getLeftoverPoints(item) {
+            return Math.round(item.price * LEFTOVER_POINT_RATE);
+        }
+
+        // --- Rendering ---
+
+        function renderOrderList() {
+            const cart = carts[mode];
+            orderTbody.innerHTML = '';
+            let total = 0;
+
+            cart.forEach((item, index) => {
+                const row = document.createElement('tr');
+                if (item.key === selectedKeys[mode]) row.classList.add('selected');
+                row.onclick = () => {
+                    selectedKeys[mode] = item.key;
+                    renderOrderList();
+                };
+
+                if (mode === 'sale') {
+                    const lineTotal = item.price * item.quantity;
+                    total += lineTotal;
+                    const sizeCell = item.size
+                        ? `<span class="size-badge ${item.size}">${SIZES[item.size].label}</span>`
+                        : '-';
+                    row.innerHTML = `
+                        <td>${index + 1}</td>
+                        <td class="item-name-cell"></td>
+                        <td>${sizeCell}</td>
+                        <td>${formatPrice(item.price)}</td>
+                        <td>${item.quantity}</td>
+                        <td>${formatPrice(lineTotal)}</td>
+                    `;
+                } else {
+                    total += item.points;
+                    row.innerHTML = `
+                        <td>${index + 1}</td>
+                        <td class="item-name-cell"></td>
+                        <td><span class="size-badge done">반환완료</span></td>
+                        <td>${item.time}</td>
+                        <td class="points-cell">${formatPrice(item.points)} P</td>
+                    `;
+                }
+
+                row.querySelector('.item-name-cell').textContent = item.name;
+                orderTbody.appendChild(row);
+            });
+
+            grandTotalDisplay.textContent = formatPrice(total);
+        }
+
+        function renderMenu(category) {
+            menuGrid.innerHTML = '';
+            const items = menuData[category];
+            if (!items) return;
+
+            items.forEach(item => {
+                const tile = document.createElement('div');
+                tile.className = 'menu-item-btn';
+                tile.title = item.name;
+
+                const nameEl = document.createElement('div');
+                nameEl.className = 'item-name';
+                nameEl.textContent = item.name;
+                tile.appendChild(nameEl);
+
+                // Prices are only shown in 음식계산 mode
+                if (mode === 'sale') {
+                    const priceEl = document.createElement('div');
+                    priceEl.className = 'item-price';
+                    priceEl.textContent = formatPrice(item.price);
+                    tile.appendChild(priceEl);
+                }
+
+                tile.onclick = () => onMenuClick(item);
+                menuGrid.appendChild(tile);
+            });
+        }
+
+        function onMenuClick(item) {
+            if (mode === 'leftover') {
+                startScaleSequence(item);
+            } else if (item.sizes === false) {
+                addToCart(item, null, item.price);
+            } else {
+                openSizePopup(item);
+            }
+        }
+
+        // --- Popups ---
+
+        const dialogOverlay = document.getElementById('dialog-overlay');
+        const dialogHeader = document.getElementById('dialog-header');
+        const dialogMessage = document.getElementById('dialog-message');
+        const dialogSpinner = document.getElementById('dialog-spinner');
+        const dialogOptions = document.getElementById('dialog-options');
+        const dialogFooter = document.getElementById('dialog-footer');
+
+        let dialogDismissable = true;   // false while the scale sequence runs
+        let sequenceTimer = null;
+
+        // buttons: [{ html, className, onClick }]. onClick runs after the popup closes.
+        // dismissable: false -> no closing by tapping outside or pressing Esc
+        // spinner: true -> show a loading spinner above the message
+        function openDialog({ title, message, buttons = [], showCancel = true, dismissable = true, spinner = false }) {
+            dialogHeader.textContent = title;
+            dialogMessage.textContent = message;
+            dialogSpinner.style.display = spinner ? '' : 'none';
+            dialogDismissable = dismissable;
+            dialogOptions.innerHTML = '';
+            dialogOptions.style.display = buttons.length ? '' : 'none';
+            dialogOptions.style.gridTemplateColumns = `repeat(${buttons.length}, 1fr)`;
+
+            buttons.forEach(b => {
+                const btn = document.createElement('button');
+                btn.className = 'dialog-btn ' + (b.className || '');
+                btn.innerHTML = b.html;
+                btn.onclick = () => {
+                    closeDialog();
+                    if (b.onClick) b.onClick();
+                };
+                dialogOptions.appendChild(btn);
+            });
+
+            dialogFooter.style.display = showCancel ? '' : 'none';
+            dialogOverlay.classList.add('open');
+        }
+
+        function closeDialog() {
+            clearTimeout(sequenceTimer);
+            sequenceTimer = null;
+            dialogOverlay.classList.remove('open');
+        }
+
+        function setupDialog() {
+            document.getElementById('dialog-cancel').onclick = closeDialog;
+            dialogOverlay.addEventListener('click', e => {
+                if (e.target === dialogOverlay && dialogDismissable) closeDialog();
+            });
+            document.addEventListener('keydown', e => {
+                if (e.key === 'Escape' && dialogDismissable) closeDialog();
+            });
+        }
+
+        // 음식계산: choose 소 / 중 / 대
+        function openSizePopup(item) {
+            openDialog({
+                title: '사이즈 선택',
+                message: item.name,
+                buttons: SIZE_ORDER.map(sizeKey => {
+                    const price = getSizePrice(item, sizeKey);
+                    return {
+                        className: sizeKey,
+                        html: `<span class="size-label">${SIZES[sizeKey].label}</span>
+                               <span class="size-price">${formatPrice(price)}</span>`,
+                        onClick: () => addToCart(item, sizeKey, price)
+                    };
+                })
+            });
+        }
+
+        // 잔반계산: timed scale sequence
+        //   저울에 트레이를 올려주세요. (5s) → 재는 중... (2.5s)
+        //   → 완식:  확인되었습니다! 학생증/QR코드를 스캔하겠습니다! (2.5s) → 반환되었습니다!
+        //   → 30g 이상: 잔반 notice, no points
+        function startScaleSequence(item) {
+            const step = (options, ms, next) => {
+                openDialog({ title: item.name, showCancel: false, dismissable: false, ...options });
+                sequenceTimer = setTimeout(next, ms);
+            };
+
+            step({ message: '저울에 트레이를 올려주세요.' }, STEP_PLACE_TRAY_MS, () => {
+                step({ message: '재는 중...', spinner: true }, STEP_MEASURING_MS, () => {
+                    const grams = readScaleGrams();
+
+                    if (grams >= LEFTOVER_LIMIT_G) {
+                        openDialog({
+                            title: item.name,
+                            message: `잔반이 ${LEFTOVER_LIMIT_G}g 이상입니다.\n포인트가 적립되지 않습니다.`,
+                            buttons: [{ className: 'warn', html: '확인' }],
+                            showCancel: false
+                        });
+                        return;
+                    }
+
+                    step({ message: '확인되었습니다!\n학생증/QR코드를 스캔하겠습니다!' }, STEP_SCAN_MS, () => {
+                        returnPoints(item);
+                    });
+                });
+            });
+        }
+
+        function returnPoints(item) {
+            // TODO: send the points to the scanned student's account here.
+            addReturnLog(item);
+            openDialog({
+                title: '반환 완료',
+                message: '반환되었습니다!\n잔반 없게 드셔주셔서 감사합니다!',
+                buttons: [{ className: 'eco', html: '확인' }],
+                showCancel: false
+            });
+        }
+
+        // --- Cart actions ---
+
+        function addToCart(product, sizeKey, price) {
+            const cart = carts.sale;
+            const key = product.id + ':' + (sizeKey || '-');
+            const existing = cart.find(i => i.key === key);
+
+            if (existing) {
+                existing.quantity += 1;
+            } else {
+                cart.push({ key, id: product.id, name: product.name, size: sizeKey, price, quantity: 1 });
+            }
+
+            selectedKeys.sale = key;
+            renderOrderList();
+        }
+
+        // One log line per returned tray
+        let logCounter = 0;
+        function addReturnLog(product) {
+            const now = new Date();
+            const time = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+            const key = 'log' + (++logCounter);
+
+            carts.leftover.push({ key, id: product.id, name: product.name, points: getLeftoverPoints(product), time });
+            selectedKeys.leftover = key;
+            renderOrderList();
+            orderTbody.lastElementChild?.scrollIntoView({ block: 'nearest' });
+        }
+
+        function changeSelectedQuantity(diff) {
+            const item = carts[mode].find(i => i.key === selectedKeys[mode]);
+            if (!item) return;
+            item.quantity += diff;
+            if (item.quantity <= 0) removeSelected();
+            else renderOrderList();
+        }
+
+        function removeSelected() {
+            carts[mode] = carts[mode].filter(i => i.key !== selectedKeys[mode]);
+            const cart = carts[mode];
+            selectedKeys[mode] = cart.length ? cart[cart.length - 1].key : null;
+            renderOrderList();
+        }
+
+        function clearCurrentCart() {
+            carts[mode] = [];
+            selectedKeys[mode] = null;
+            renderOrderList();
+        }
+
+        // --- Listeners ---
+
+        function setupControlButtons() {
+            document.getElementById('btn-cancel-item').onclick = removeSelected;
+            document.getElementById('btn-qty-minus').onclick = () => changeSelectedQuantity(-1);
+            document.getElementById('btn-qty-plus').onclick = () => changeSelectedQuantity(1);
+            document.getElementById('btn-clear-all').onclick = clearCurrentCart;
+
+            leftoverBtn.onclick = () => setMode(mode === 'sale' ? 'leftover' : 'sale');
+
+            // 결제 (음식계산 mode): not implemented yet
+        }
+
+        function setupCategoryListeners() {
+            categoryTabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const category = tab.dataset.category;
+                    if (!category) return;
+                    activeCategory[mode] = category;
+                    categoryTabs.forEach(t => t.classList.toggle('active', t === tab));
+                    renderMenu(category);
+                });
+            });
+        }
+
+        function formatPrice(num) {
+            return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        }
+
+        init();
+    </script>
+</body>
+</html>
