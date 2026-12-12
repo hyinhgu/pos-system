@@ -600,6 +600,7 @@
         // `price` is the Medium price.
         // Optional per item:
         //   sizes: false                -> no size choice
+        //   leftover: false             -> not shown in 잔반계산 mode (e.g. add-ons)
         //   sizePrices: { S, M, L }     -> exact prices instead of using the deltas
         // 전체 is built from every category below, so each item is listed only once.
         const menuData = {
@@ -608,10 +609,10 @@
                 { id: 'item02', name: '더블치즈버거', price: 9000 },
                 { id: 'item03', name: '더블치즈버거', price: 9000 },
                 { id: 'item04', name: 'Thai Lemon Chicken', price: 9000 },
-                { id: 'item05', name: '감자튀김 추가', price: 3000, sizePrices: { S: 2500, M: 3000, L: 4000 } },
+                { id: 'item05', name: '감자튀김 추가', price: 3000, sizePrices: { S: 2500, M: 3000, L: 4000 }, leftover: false },
                 { id: 'item06', name: '비프커리', price: 9000 },
                 { id: 'item07', name: '꼬믹비빔밥', price: 8500 },
-                { id: 'item08', name: '공기밥 추가', price: 1000, sizes: false },
+                { id: 'item08', name: '공기밥 추가', price: 1000, sizes: false, leftover: false },
                 { id: 'item09', name: '퀘사디아', price: 8500 },
                 { id: 'item10', name: '타이 비프 샐러드', price: 10000 },
                 { id: 'item11', name: '시저샐러드', price: 8500 },
@@ -773,8 +774,9 @@
         function renderMenu(category) {
             menuGrid.innerHTML = '';
             // 전체 shows every item from every category
-            const items = category === 'all' ? Object.values(menuData).flat() : menuData[category];
+            let items = category === 'all' ? Object.values(menuData).flat() : menuData[category];
             if (!items) return;
+            if (mode === 'leftover') items = items.filter(item => item.leftover !== false);
 
             items.forEach(item => {
                 const tile = document.createElement('div');
